@@ -1,18 +1,24 @@
 # Backend (Spring Boot)
 backend/target/
-backend/*.jar
-backend/*.log
+*.jar
+*.log
 
-# Frontend (React)
-frontend/node_modules/
+# Frontend (React / Vite)
+node_modules/
+frontend/dist/
 frontend/build/
 
-# Common
+# Archives & Binaries
+*.zip
+*.exe
+
+# Environment & Local Configs
 .env
+.env.local
+**/application-local.properties
+
+# IDEs & OS
 .vscode/
 .idea/
 *.class
-frontend/node_modules/
-backend/target/
-*.exe
-*.exe
+.DS_Store
