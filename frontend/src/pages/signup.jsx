@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
-const API_BASE = import.meta.env.VITE_API_URL || "VITE_API_URL";
+const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:8080";
 
 function Signup() {
   const navigate = useNavigate();
@@ -61,12 +61,12 @@ function Signup() {
       });
 
       const rawText = await response.text();
-let data = {};
-try {
-  data = rawText ? JSON.parse(rawText) : {};
-} catch {
-  data = { message: rawText };
-}
+      let data = {};
+      try {
+        data = rawText ? JSON.parse(rawText) : {};
+      } catch {
+        data = { message: rawText };
+      }
 
       if (response.ok) {
         setSuccessMsg("Account created successfully! Redirecting to login...");
