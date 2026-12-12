@@ -2,6 +2,8 @@ import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8080";
+
 function Services() {
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
@@ -12,7 +14,7 @@ function Services() {
 
   // 2. We added the useEffect to fetch real data from PostgreSQL!
   useEffect(() => {
-    fetch('http://localhost:8080/api/services')
+    fetch(`${API_URL}/api/services`)
       .then(response => response.json())
       .then(data => {
         setServicesData(data);
