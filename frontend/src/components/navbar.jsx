@@ -1,25 +1,24 @@
-import React, { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 
 function Navbar() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isCityDropdownOpen, setIsCityDropdownOpen] = useState(false);
-  const [selectedCity, setSelectedCity] = useState("Pune"); // Default city
-  
+  const [selectedCity, setSelectedCity] = useState("Pune");
+
   const location = useLocation();
-  const navigate = useNavigate(); // Added for the logout redirect
+  const navigate = useNavigate();
   const dropdownRef = useRef(null);
 
-  // 1. THE SMART LOGIC: Check if a user is logged in
-  const userString = localStorage.getItem("user");
-  const user = userString ? JSON.parse(userString) : null;
+  // Pull active user and logout action from AuthContext
+  const { user, logout } = useAuth();
 
-  // 2. LOGOUT FUNCTION
-  const handleLogout = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
-    setIsMobileMenuOpen(false); // Close mobile menu if open
-    navigate("/login"); // Send them back to the login page
+  // Revoke HttpOnly refresh cookie on backend and clear in-memory session
+  const handleLogout = async () => {
+    await logout();
+    setIsMobileMenuOpen(false);
+    navigate("/login");
   };
 
   const cities = ["Pune", "Mumbai", "Delhi", "Bengaluru", "Hyderabad", "Chennai", "Kolkata"];
@@ -51,6 +50,7 @@ function Navbar() {
           {/* Desktop Location Dropdown */}
           <div className="hidden md:block relative" ref={dropdownRef}>
             <button 
+              type="button"
               onClick={() => setIsCityDropdownOpen(!isCityDropdownOpen)}
               className="flex items-center gap-2 text-sm text-gray-700 bg-gray-50 hover:bg-gray-100 px-4 py-2 rounded-full border border-gray-200 transition-colors"
             >
@@ -65,6 +65,7 @@ function Navbar() {
                 <div className="px-4 py-2 text-xs font-semibold text-gray-400 uppercase tracking-wider">Select City</div>
                 {cities.map((city) => (
                   <button
+                    type="button"
                     key={city}
                     onClick={() => {
                       setSelectedCity(city);
@@ -107,9 +108,10 @@ function Navbar() {
             // LOGGED IN VIEW
             <div className="flex items-center space-x-4">
               <Link to="/profile" className="text-sm font-bold text-gray-900 hover:text-blue-600 transition-colors">
-                Hi, {user.name.split(" ")[0]}!
+                Hi, {user.name?.split(" ")[0]}!
               </Link>
               <button 
+                type="button"
                 onClick={handleLogout}
                 className="bg-red-50 text-red-600 text-sm font-semibold px-4 py-2 rounded-xl hover:bg-red-100 transition-all"
               >
@@ -134,6 +136,7 @@ function Navbar() {
 
         {/* Mobile Hamburger Button */}
         <button 
+          type="button"
           className="md:hidden p-2 text-gray-600 hover:bg-gray-50 rounded-lg transition-colors"
           onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
         >
@@ -178,9 +181,10 @@ function Navbar() {
             {user ? (
               <>
                 <Link to="/profile" onClick={() => setIsMobileMenuOpen(false)} className="text-lg font-bold text-gray-900">
-                  My Profile
+                  Hi, {user.name?.split(" ")[0]}! (My Profile)
                 </Link>
                 <button 
+                  type="button"
                   onClick={handleLogout} 
                   className="bg-red-50 text-red-600 text-center font-semibold px-5 py-3 rounded-xl mt-2 w-full border border-red-100"
                 >

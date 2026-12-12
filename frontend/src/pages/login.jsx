@@ -1,8 +1,11 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 
 function Login() {
   const navigate = useNavigate();
+  const { login, loginWithGoogle } = useAuth();
+
   const [loginMethod, setLoginMethod] = useState('email');
   const [otpSent, setOtpSent] = useState(false);
 
@@ -12,42 +15,18 @@ function Login() {
   const [errorMsg, setErrorMsg] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
-  // 2. The Logic to hit our Java Backend!
+  // 2. Authenticate via AuthContext (in-memory Access JWT + HttpOnly Refresh Cookie)
   const handleEmailLogin = async (e) => {
     e.preventDefault();
     setErrorMsg('');
     setIsLoading(true);
 
     try {
-      const response = await fetch("http://localhost:8080/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        // Send the email and password to Java
-        body: JSON.stringify({ email: email, password: password }),
-      });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        // Success! The backend returned the user object
-        console.log("Logged in successfully:", data);
-        alert(`Welcome back, ${data.name}!`);
-        
-        // Optional: Save user data to localStorage so the app remembers they are logged in
-        localStorage.setItem("user", JSON.stringify(data));
-        // Save the JWT token and user info to the browser's memory!
-        localStorage.setItem("token", data.token);
-        localStorage.setItem("user", JSON.stringify(data.user));
-        
-        // Send them to the homepage or dashboard
-        navigate("/"); 
-      } else {
-        // Handle incorrect password or email not found
-        setErrorMsg(data.message || "Invalid email or password.");
-      }
+      await login(email, password);
+      navigate("/");
     } catch (error) {
       console.error("Login Error:", error);
-      setErrorMsg("Cannot connect to server.");
+      setErrorMsg(error.message || "Invalid email or password.");
     } finally {
       setIsLoading(false);
     }
@@ -55,12 +34,11 @@ function Login() {
 
   const handlePhoneSubmit = (e) => {
     e.preventDefault();
-    setOtpSent(true); 
+    setOtpSent(true);
   };
 
   const handleGoogleLogin = () => {
-    console.log("Google Login button clicked!");
-    alert("Initiating Google Login...");
+    loginWithGoogle();
   };
 
   return (
@@ -83,6 +61,7 @@ function Login() {
         {/* Method Toggle (Email vs Phone) */}
         <div className="flex bg-gray-100 p-1 rounded-lg mb-6">
           <button
+            type="button"
             onClick={() => setLoginMethod('email')}
             className={`flex-1 py-2 text-sm font-medium rounded-md transition-all ${
               loginMethod === 'email' ? 'bg-white shadow text-gray-900' : 'text-gray-500 hover:text-gray-700'
@@ -91,6 +70,7 @@ function Login() {
             Email
           </button>
           <button
+            type="button"
             onClick={() => { setLoginMethod('phone'); setOtpSent(false); }}
             className={`flex-1 py-2 text-sm font-medium rounded-md transition-all ${
               loginMethod === 'phone' ? 'bg-white shadow text-gray-900' : 'text-gray-500 hover:text-gray-700'
@@ -185,6 +165,7 @@ function Login() {
 
         {/* Google Login */}
         <button 
+          type="button"
           onClick={handleGoogleLogin}
           className="mt-6 w-full flex items-center justify-center gap-3 bg-white border border-gray-300 text-gray-700 font-medium py-3 rounded-lg hover:bg-gray-50 active:bg-gray-200 transition-colors"
         >
