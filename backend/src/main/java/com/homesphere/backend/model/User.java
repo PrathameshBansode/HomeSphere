@@ -1,9 +1,10 @@
 package com.homesphere.backend.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "users") 
+@Table(name = "users")
 public class User {
 
     @Id
@@ -16,16 +17,28 @@ public class User {
     @Column(nullable = false, unique = true)
     private String email;
 
-    @Column(nullable = false)
+    @JsonIgnore
     private String password;
 
-    // ---> NEW: We added the role field! <---
     @Column(nullable = false)
-    private String role; 
+    private String role = "CUSTOMER";
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private AuthProvider provider = AuthProvider.LOCAL;
 
     public User() {}
 
-    // Getters and Setters
+    @PrePersist
+    protected void onCreate() {
+        if (this.role == null || this.role.isBlank()) {
+            this.role = "CUSTOMER";
+        }
+        if (this.provider == null) {
+            this.provider = AuthProvider.LOCAL;
+        }
+    }
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 
@@ -38,7 +51,9 @@ public class User {
     public String getPassword() { return password; }
     public void setPassword(String password) { this.password = password; }
 
-    // ---> NEW: Getters and setters for role <---
     public String getRole() { return role; }
     public void setRole(String role) { this.role = role; }
+
+    public AuthProvider getProvider() { return provider; }
+    public void setProvider(AuthProvider provider) { this.provider = provider; }
 }

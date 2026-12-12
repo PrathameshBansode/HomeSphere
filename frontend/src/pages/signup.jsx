@@ -1,14 +1,17 @@
 import React, { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+
+const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:8080";
 
 function Signup() {
+  const navigate = useNavigate();
   const [form, setForm] = useState({
     name: "",
     email: "",
     password: "",
-    role: "customer",
+    role: "CUSTOMER",
   });
 
-  // UI States
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
@@ -19,7 +22,6 @@ function Signup() {
       ...form,
       [e.target.name]: e.target.value,
     });
-    // Clear errors when user starts typing
     if (errorMsg) setErrorMsg("");
   };
 
@@ -27,53 +29,67 @@ function Signup() {
     setForm({ ...form, role });
   };
 
-  // Fixed: Added 'async' keyword here
   const handleSubmit = async (e) => {
     e.preventDefault();
     setErrorMsg("");
     setSuccessMsg("");
 
-    if (!form.name || !form.email || !form.password) {
+    if (!form.name.trim() || !form.email.trim() || !form.password) {
       setErrorMsg("Please fill in all fields.");
+      return;
+    }
+
+    if (form.password.length < 6) {
+      setErrorMsg("Password must be at least 6 characters.");
       return;
     }
 
     setIsLoading(true);
 
     try {
-      const response = await fetch("http://localhost:8080/api/auth/signup", {
+      const response = await fetch(`${API_BASE}/api/auth/signup`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify(form),
+        body: JSON.stringify({
+          name: form.name.trim(),
+          email: form.email.trim(),
+          password: form.password,
+          role: form.role,
+        }),
       });
 
-      const data = await response.json();
-      
+      const rawText = await response.text();
+let data = {};
+try {
+  data = rawText ? JSON.parse(rawText) : {};
+} catch {
+  data = { message: rawText };
+}
+
       if (response.ok) {
-        setSuccessMsg("Account created successfully! You can now log in.");
-        // Optional: Reset form here
-        setForm({ name: "", email: "", password: "", role: "customer" });
+        setSuccessMsg("Account created successfully! Redirecting to login...");
+        setForm({ name: "", email: "", password: "", role: "CUSTOMER" });
+        setTimeout(() => navigate("/login"), 1200);
       } else {
         setErrorMsg(data.message || "Something went wrong during signup.");
       }
     } catch (error) {
-      console.error("Error:", error);
-      setErrorMsg("Network error. Please try again later.");
+      console.error("Signup error:", error);
+      setErrorMsg("Network error. Please ensure the backend server is running.");
     } finally {
       setIsLoading(false);
     }
   };
 
   const handleGoogleSignup = () => {
-    console.log("Google Signup clicked");
+    window.location.href = `${API_BASE}/oauth2/authorization/google`;
   };
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4 py-8">
       <div className="bg-white p-8 rounded-2xl shadow-lg w-full max-w-md border border-gray-100">
-        
         {/* Header Section */}
         <div className="mb-8 text-center">
           <h2 className="text-3xl font-bold text-gray-900 mb-2">Create an account</h2>
@@ -93,16 +109,15 @@ function Signup() {
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          
-          {/* Role Selector (Upgraded) */}
+          {/* Role Selector */}
           <div className="mb-6">
             <label className="block text-sm font-medium text-gray-700 mb-2">I am joining as a:</label>
             <div className="grid grid-cols-2 gap-4">
               <button
                 type="button"
-                onClick={() => handleRole("customer")}
+                onClick={() => handleRole("CUSTOMER")}
                 className={`py-3 px-4 rounded-xl border-2 transition-all font-medium text-sm flex items-center justify-center gap-2 ${
-                  form.role === "customer"
+                  form.role === "CUSTOMER"
                     ? "border-blue-600 bg-blue-50 text-blue-700"
                     : "border-gray-200 text-gray-500 hover:border-gray-300"
                 }`}
@@ -112,9 +127,9 @@ function Signup() {
 
               <button
                 type="button"
-                onClick={() => handleRole("provider")}
+                onClick={() => handleRole("PROVIDER")}
                 className={`py-3 px-4 rounded-xl border-2 transition-all font-medium text-sm flex items-center justify-center gap-2 ${
-                  form.role === "provider"
+                  form.role === "PROVIDER"
                     ? "border-green-600 bg-green-50 text-green-700"
                     : "border-gray-200 text-gray-500 hover:border-gray-300"
                 }`}
@@ -130,7 +145,7 @@ function Signup() {
             <input
               type="text"
               name="name"
-              placeholder="John Doe"
+              placeholder="Prathamesh Bansode"
               value={form.name}
               onChange={handleChange}
               className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all"
@@ -142,7 +157,7 @@ function Signup() {
             <input
               type="email"
               name="email"
-              placeholder="john@example.com"
+              placeholder="you@example.com"
               value={form.email}
               onChange={handleChange}
               className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all"
@@ -155,7 +170,7 @@ function Signup() {
               <input
                 type={showPassword ? "text" : "password"}
                 name="password"
-                placeholder="••••••••"
+                placeholder="Min. 6 characters"
                 value={form.password}
                 onChange={handleChange}
                 className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all"
@@ -175,8 +190,8 @@ function Signup() {
           </div>
 
           {/* Submit Button */}
-          <button 
-            type="submit" 
+          <button
+            type="submit"
             disabled={isLoading}
             className="w-full bg-gray-900 text-white font-medium py-3 rounded-lg hover:bg-gray-800 transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed mt-2"
           >
@@ -192,7 +207,8 @@ function Signup() {
         </div>
 
         {/* Google Signup Button */}
-        <button 
+        <button
+          type="button"
           onClick={handleGoogleSignup}
           className="mt-6 w-full flex items-center justify-center gap-3 bg-white border border-gray-300 text-gray-700 font-medium py-3 rounded-lg hover:bg-gray-50 active:bg-gray-200 transition-colors"
         >
@@ -208,11 +224,10 @@ function Signup() {
         {/* Footer Link */}
         <p className="mt-8 text-center text-sm text-gray-600">
           Already have an account?{" "}
-          <a href="/login" className="text-blue-600 hover:underline font-medium">
+          <Link to="/login" className="text-blue-600 hover:underline font-medium">
             Log in
-          </a>
+          </Link>
         </p>
-        
       </div>
     </div>
   );
