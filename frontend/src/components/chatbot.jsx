@@ -1,139 +1,230 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 
-function Chatbot() {
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8080";
+
+const STARTER_PROMPTS = [
+  "What cleaning services do you offer?",
+  "How much is AC repair?",
+  "Which cities and time slots are available?",
+  "How do I cancel a booking?",
+];
+
+export default function Chatbot() {
+  const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState(false);
-  const [isTyping, setIsTyping] = useState(false);
-  const [inputValue, setInputValue] = useState('');
+  const [input, setInput] = useState("");
+  const [loading, setLoading] = useState(false);
   const [messages, setMessages] = useState([
-    { id: 1, text: "Hi there! 👋 Welcome to HomeSphere. How can I help you today?", sender: "bot" }
+    {
+      role: "assistant",
+      text: "Hi! I'm the HomeSphere AI Concierge. Ask me about services, pricing, time slots, or bookings.",
+      recommendedService: null,
+    },
   ]);
 
-  const messagesEndRef = useRef(null);
-
-  // Auto-scroll to the bottom when new messages arrive
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  };
+  const bottomRef = useRef(null);
 
   useEffect(() => {
-    scrollToBottom();
-  }, [messages, isTyping]);
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, loading, isOpen]);
 
-  const handleSendMessage = (e) => {
+  const sendMessage = async (textOverride) => {
+    const trimmed = (textOverride ?? input).trim();
+    if (!trimmed || loading) return;
+
+    const updatedHistory = messages
+      .slice(1)
+      .map((m) => ({ role: m.role, text: m.text }));
+
+    setMessages((prev) => [...prev, { role: "user", text: trimmed }]);
+    setInput("");
+    setLoading(true);
+
+    try {
+      const res = await fetch(`${API_URL}/api/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: trimmed,
+          history: updatedHistory,
+        }),
+      });
+
+      const data = await res.json();
+      setMessages((prev) => [
+        ...prev,
+        {
+          role: "assistant",
+          text: data.reply || "Sorry, I couldn't process that right now.",
+          recommendedService: data.recommendedService || null,
+        },
+      ]);
+    } catch {
+      setMessages((prev) => [
+        ...prev,
+        {
+          role: "assistant",
+          text: "Network error — if our free server just woke up, please try again in a few seconds.",
+          recommendedService: null,
+        },
+      ]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSubmit = (e) => {
     e.preventDefault();
-    if (!inputValue.trim()) return;
-
-    // 1. Add user's message
-    const newUserMsg = { id: Date.now(), text: inputValue, sender: "user" };
-    setMessages((prev) => [...prev, newUserMsg]);
-    setInputValue('');
-    setIsTyping(true);
-
-    // 2. Simulate network delay and bot response
-    setTimeout(() => {
-      setIsTyping(false);
-      
-      // Simple keyword routing for the mock frontend
-      let botReply = "Thanks for reaching out! A support agent will review this shortly.";
-      const lowerInput = newUserMsg.text.toLowerCase();
-      
-      if (lowerInput.includes('book') || lowerInput.includes('price')) {
-        botReply = "You can view all our starting prices and book directly on our Services page. Need help finding a specific service?";
-      } else if (lowerInput.includes('hello') || lowerInput.includes('hi')) {
-        botReply = "Hello! Looking for a professional today?";
-      }
-
-      setMessages((prev) => [...prev, { id: Date.now() + 1, text: botReply, sender: "bot" }]);
-    }, 1500); // 1.5 second simulated delay
+    sendMessage();
   };
 
   return (
-    <>
-      {/* Floating Action Button (The Chat Icon) */}
-      <button
-        onClick={() => setIsOpen(!isOpen)}
-        className={`fixed bottom-6 right-6 p-4 rounded-full shadow-2xl transition-all duration-300 z-50 flex items-center justify-center ${
-          isOpen ? 'bg-stone-200 text-stone-600 scale-90 hover:bg-stone-300' : 'bg-emerald-600 text-white hover:bg-emerald-700 hover:scale-110 shadow-emerald-600/30'
-        }`}
-      >
-        {isOpen ? (
-          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-        ) : (
-          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"></path></svg>
-        )}
-      </button>
-
-      {/* The Chat Window */}
+    <div className="fixed bottom-6 right-6 z-50 font-sans">
       {isOpen && (
-        <div className="fixed bottom-24 right-6 w-[90vw] sm:w-96 h-[500px] max-h-[75vh] bg-white rounded-3xl shadow-2xl border border-stone-100 flex flex-col z-50 overflow-hidden animate-in slide-in-from-bottom-5 fade-in duration-300">
-          
+        <div className="mb-4 w-[350px] sm:w-[390px] h-[520px] bg-white rounded-3xl shadow-2xl border border-stone-200 flex flex-col overflow-hidden">
           {/* Header */}
-          <div className="bg-teal-950 p-4 flex items-center gap-3">
-            <div className="relative">
-              <div className="w-10 h-10 bg-emerald-500 rounded-full flex items-center justify-center text-xl shadow-inner">
-                🤖
+          <div className="bg-teal-950 text-white px-5 py-4 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-full bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-lg">
+                ✨
               </div>
-              <div className="absolute bottom-0 right-0 w-3 h-3 bg-green-400 border-2 border-teal-950 rounded-full"></div>
+              <div>
+                <h3 className="font-bold text-sm leading-tight">HomeSphere Assistant</h3>
+                <p className="text-[11px] text-emerald-300">Powered by Live Catalog AI</p>
+              </div>
             </div>
-            <div>
-              <h3 className="font-bold text-white leading-tight">HomeSphere Support</h3>
-              <p className="text-teal-200 text-xs font-medium">Typically replies instantly</p>
-            </div>
+            <button
+              onClick={() => setIsOpen(false)}
+              className="text-teal-200 hover:text-white p-1 rounded-lg transition-colors"
+              aria-label="Close chat"
+            >
+              ✕
+            </button>
           </div>
 
-          {/* Chat History Area */}
-          <div className="flex-1 overflow-y-auto p-4 bg-stone-50 space-y-4 hide-scrollbar">
-            {messages.map((msg) => (
-              <div key={msg.id} className={`flex ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
-                <div 
-                  className={`max-w-[80%] p-3 text-sm shadow-sm ${
-                    msg.sender === 'user' 
-                      ? 'bg-emerald-600 text-white rounded-l-2xl rounded-tr-2xl' 
-                      : 'bg-white border border-stone-100 text-teal-950 rounded-r-2xl rounded-tl-2xl'
+          {/* Messages */}
+          <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-stone-50">
+            {messages.map((msg, idx) => (
+              <div
+                key={idx}
+                className={`flex flex-col ${msg.role === "user" ? "items-end" : "items-start"}`}
+              >
+                <div
+                  className={`max-w-[85%] px-4 py-2.5 rounded-2xl text-sm leading-relaxed ${
+                    msg.role === "user"
+                      ? "bg-teal-950 text-white rounded-br-sm"
+                      : "bg-white text-stone-800 border border-stone-200 rounded-bl-sm shadow-sm"
                   }`}
                 >
                   {msg.text}
                 </div>
+
+                {/* Grounded Service Card */}
+                {msg.recommendedService && (
+                  <div className="mt-2 w-[85%] bg-white border border-emerald-200 rounded-2xl p-3.5 shadow-sm">
+                    <div className="flex items-start justify-between gap-2">
+                      <h4 className="font-bold text-teal-950 text-sm">
+                        {msg.recommendedService.title}
+                      </h4>
+                      <span className="text-xs font-black text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-lg whitespace-nowrap">
+                        ₹{msg.recommendedService.price}
+                      </span>
+                    </div>
+                    <p className="text-xs text-stone-500 mt-1 line-clamp-2">
+                      {msg.recommendedService.shortDesc}
+                    </p>
+                    <div className="mt-3 flex gap-2">
+                      <button
+                        onClick={() => {
+                          setIsOpen(false);
+                          navigate(`/services/${msg.recommendedService.id}`);
+                        }}
+                        className="flex-1 text-xs font-bold py-2 rounded-xl bg-stone-100 text-teal-950 hover:bg-stone-200 transition-colors"
+                      >
+                        View Details
+                      </button>
+                      <button
+                        onClick={() => {
+                          setIsOpen(false);
+                          navigate("/checkout", {
+                            state: { service: msg.recommendedService },
+                          });
+                        }}
+                        className="flex-1 text-xs font-bold py-2 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 transition-colors"
+                      >
+                        Book Now
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             ))}
-            
-            {/* Typing Indicator */}
-            {isTyping && (
-              <div className="flex justify-start">
-                <div className="bg-white border border-stone-100 text-stone-400 rounded-r-2xl rounded-tl-2xl p-4 flex gap-1 shadow-sm w-16">
-                  <div className="w-2 h-2 bg-stone-300 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
-                  <div className="w-2 h-2 bg-stone-300 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
-                  <div className="w-2 h-2 bg-stone-300 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
+
+            {/* Quick Starter Chips */}
+            {messages.length === 1 && !loading && (
+              <div className="flex flex-wrap gap-2 pt-2">
+                {STARTER_PROMPTS.map((prompt) => (
+                  <button
+                    key={prompt}
+                    onClick={() => sendMessage(prompt)}
+                    className="text-xs bg-white border border-stone-200 text-teal-950 px-3 py-1.5 rounded-full hover:border-emerald-500 hover:bg-emerald-50 transition-all text-left"
+                  >
+                    {prompt}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {loading && (
+              <div className="flex items-start">
+                <div className="bg-white border border-stone-200 px-4 py-2.5 rounded-2xl rounded-bl-sm text-xs text-stone-500 animate-pulse">
+                  Checking HomeSphere catalog...
                 </div>
               </div>
             )}
-            <div ref={messagesEndRef} />
+            <div ref={bottomRef} />
           </div>
 
-          {/* Input Area */}
-          <div className="p-4 bg-white border-t border-stone-100">
-            <form onSubmit={handleSendMessage} className="relative flex items-center">
-              <input
-                type="text"
-                value={inputValue}
-                onChange={(e) => setInputValue(e.target.value)}
-                placeholder="Type your message..."
-                className="w-full pl-4 pr-12 py-3 bg-stone-50 border border-stone-200 rounded-full text-sm text-teal-950 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all"
-              />
-              <button 
-                type="submit"
-                disabled={!inputValue.trim()}
-                className="absolute right-2 w-8 h-8 flex items-center justify-center bg-emerald-600 text-white rounded-full hover:bg-emerald-700 transition-colors disabled:bg-stone-300 disabled:cursor-not-allowed"
-              >
-                <svg className="w-4 h-4 ml-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"></path></svg>
-              </button>
-            </form>
-          </div>
-
+          {/* Input Bar */}
+          <form onSubmit={handleSubmit} className="p-3 bg-white border-t border-stone-200 flex gap-2">
+            <input
+              type="text"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder="Ask about services or prices..."
+              className="flex-1 px-4 py-2.5 bg-stone-100 rounded-xl text-sm text-teal-950 outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500/30"
+            />
+            <button
+              type="submit"
+              disabled={loading || !input.trim()}
+              className="px-4 py-2.5 bg-emerald-600 text-white font-bold text-sm rounded-xl hover:bg-emerald-700 disabled:bg-stone-300 transition-colors"
+            >
+              Send
+            </button>
+          </form>
         </div>
       )}
-    </>
+
+      {/* Floating Toggle Button */}
+      <button
+        onClick={() => setIsOpen((prev) => !prev)}
+        className="w-14 h-14 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white shadow-xl shadow-emerald-600/30 flex items-center justify-center transition-transform hover:scale-105 ml-auto"
+        aria-label="Toggle HomeSphere Assistant"
+      >
+        {isOpen ? (
+          <span className="text-xl font-bold">✕</span>
+        ) : (
+          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth="2"
+              d="M8 10h.01M12 10h.01M16 10h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"
+            />
+          </svg>
+        )}
+      </button>
+    </div>
   );
 }
-
-export default Chatbot;

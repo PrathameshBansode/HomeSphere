@@ -44,7 +44,7 @@ mvn spring-boot:run
 
 * Run backend
 * Use Postman to test APIs
-* Server runs on: http://localhost:8080
+* Server runs on: [VITE_API_URL](https://homesphere-api.onrender.com)
 
 ---
 
